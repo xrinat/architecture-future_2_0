@@ -1,0 +1,98 @@
+@startuml
+title Будущее 2.0 - DFD потоков данных между доменами
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam ArrowColor #444444
+skinparam RectangleBorderColor #444444
+skinparam RectangleBackgroundColor #F7F7F7
+skinparam DatabaseBorderColor #444444
+skinparam DatabaseBackgroundColor #EEF7FF
+
+left to right direction
+
+actor "Оператор\nклиники" as operator
+actor "Врач" as doctor
+actor "Бизнес-\nпользователь" as business
+actor "Партнер" as partner
+
+rectangle "Домен Клиники" as clinic #EAF7EA {
+  rectangle "Медицинская\nсистема клиник" as clinic_app
+  database "База клиник" as clinic_db
+}
+
+rectangle "Домен ИИ" as ai #EAF7EA {
+  rectangle "ИИ-сервисы" as ai_app
+  database "Хранилище\nдля ИИ" as ai_db
+}
+
+rectangle "Домен Финтех" as fin #EAF7EA {
+  rectangle "Финтех-\nсервисы" as fin_app
+  database "Финансовое\nхранилище" as fin_db
+}
+
+rectangle "Партнерский домен" as partner_domain #FFF5D6 {
+  rectangle "API Gateway" as api
+  rectangle "Сервисы партнеров:\nфарма, оборудование" as partner_services
+}
+
+rectangle "Интеграционный слой" as integration #FFF5D6 {
+  queue "Шина событий /\nобмен данными" as bus
+}
+
+rectangle "Домен Аналитика" as analytics #E8F3FF {
+  database "Аналитическое\nхранилище" as analytical_storage
+  rectangle "Портал\nсамообслуживания" as portal
+  rectangle "BI-система" as bi
+  rectangle "Каталог данных\nи доступов" as catalog
+}
+
+database "Legacy DWH\nSQL Server 2008" as legacy #F2F2F2
+
+operator --> clinic_app : данные приема,\nрасписание, обращения
+doctor --> clinic_app : назначения,\nрезультаты работы врача
+clinic_app --> clinic_db : запись и чтение\nданных клиники
+
+clinic_app --> bus : события клиники:\nвизит, счет, статус услуги
+clinic_app --> ai_app : мед. данные\nдля ИИ-сценариев
+ai_app --> ai_db : результаты обработки,\nслужебные данные моделей
+ai_app --> bus : результат ИИ,\nесли его можно использовать дальше
+
+fin_app --> fin_db : счета, кредиты,\nоперации
+fin_app --> bus : финансовые события:\nплатеж, кредит, задолженность
+
+partner --> api : запросы и данные\nот партнеров
+partner_services --> api : данные лекарств,\nоборудования, поставок
+api --> bus : партнерские события\nпосле проверки
+
+bus --> analytical_storage : очищенные данные\nдля отчетности
+legacy --> analytical_storage : исторические и\nсправочные данные
+bus --> legacy : временная поддержка\nстарых интеграций
+
+analytical_storage --> portal : витрины данных
+analytical_storage --> bi : витрины данных
+catalog --> portal : права доступа,\nописание наборов
+catalog --> bi : описание данных
+business --> portal : собирает отчеты
+business --> bi : смотрит дашборды
+
+note bottom of clinic_db
+Медицинские карты, истории болезней
+и результаты исследований остаются
+в медицинском контуре.
+end note
+
+note bottom of analytical_storage
+В аналитику попадают только разрешенные
+агрегированные или обезличенные данные.
+end note
+
+note right of legacy
+DWH не является местом для новой логики.
+Он нужен для истории и переходного периода.
+end note
+
+@enduml
