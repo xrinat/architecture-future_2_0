@@ -1,0 +1,91 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+LAYOUT_LEFT_RIGHT()
+
+title Будущее 2.0 - контейнерная диаграмма целевой архитектуры
+
+Person(businessUser, "Бизнес-пользователь", "Смотрит отчеты и дашборды")
+Person(operator, "Оператор клиники", "Работает с клиентами и расписанием")
+Person(doctor, "Врач", "Работает с медицинской системой и ИИ")
+Person(finUser, "Финтех-специалист", "Работает с финансовыми сервисами")
+
+System_Ext(pharmaPartner, "Фарма-партнеры", "Внешние партнеры")
+System_Ext(devicePartner, "Производитель мед. оборудования", "Передает данные оборудования")
+
+System_Boundary(future20, "Экосистема Будущее 2.0") {
+  Container(selfService, "Портал отчетов", "Web application", "Сотрудники собирают отчеты в рамках своих прав")
+  Container(bi, "BI-система", "Power BI / BI-сервис", "Дашборды и регулярные отчеты")
+  Container(dataCatalog, "Каталог данных", "Data catalog", "Описание данных и прав доступа")
+
+  Container(apiGateway, "API Gateway", "API management", "Точка подключения внешних партнеров")
+  Container(eventBus, "Интеграционный слой", "Event bus / ESB", "Обмен данными между доменами")
+
+  Container(dataLake, "Аналитическое хранилище", "Cloud Data Lake / DWH", "Подготовленные данные для отчетов")
+  Container(legacyDwh, "Старый DWH", "Microsoft SQL Server 2008", "История и старые сценарии на время перехода")
+
+  Container_Boundary(clinicDomain, "Домен Клиники") {
+    Container(clinicApp, "Медицинская система клиник", "Web/API service", "Работа клиник")
+    ContainerDb(clinicDb, "База клиник", "Relational DB", "Данные клиник")
+  }
+
+  Container_Boundary(aiDomain, "Домен ИИ") {
+    Container(aiServices, "ИИ-сервисы", "Python services", "Помощь врачу и обработка мед. данных")
+    ContainerDb(aiStorage, "Хранилище ИИ", "Object storage / DB", "Данные для ИИ-сценариев")
+  }
+
+  Container_Boundary(finDomain, "Домен Финтех") {
+    Container(finServices, "Финтех-сервисы", "Golang / Java services", "Счета, кредиты и платежи")
+    ContainerDb(finDb, "Финансовое хранилище", "Relational DB", "Финансовые данные")
+  }
+
+  Container(audit, "Мониторинг и аудит", "Logging / audit service", "Логи действий и обмена данными")
+}
+
+Rel(businessUser, selfService, "Собирает отчеты")
+Rel(businessUser, bi, "Смотрит дашборды")
+Rel(operator, clinicApp, "Работает с пациентами")
+Rel(doctor, clinicApp, "Ведет прием")
+Rel(doctor, aiServices, "Получает ИИ-подсказки")
+Rel(finUser, finServices, "Работает с финтех-продуктами")
+
+Rel(pharmaPartner, apiGateway, "Подключается по API")
+Rel(devicePartner, apiGateway, "Передает данные оборудования")
+Rel(apiGateway, eventBus, "Передает данные")
+
+Rel(selfService, dataCatalog, "Проверяет доступы")
+Rel(selfService, dataLake, "Читает витрины данных")
+Rel(bi, dataLake, "Строит отчеты")
+Rel(bi, dataCatalog, "Берет описания данных")
+
+Rel(clinicApp, clinicDb, "Читает и пишет")
+Rel(clinicApp, eventBus, "Передает события клиники")
+
+Rel(aiServices, aiStorage, "Читает и пишет")
+Rel(aiServices, eventBus, "Передает результат ИИ")
+
+Rel(finServices, finDb, "Читает и пишет")
+Rel(finServices, eventBus, "Передает финансовые события")
+
+Rel(eventBus, dataLake, "Передает данные для отчетов")
+Rel(legacyDwh, dataLake, "Передает исторические и справочные данные")
+Rel(eventBus, legacyDwh, "Поддерживает старые интеграции")
+
+Rel(dataCatalog, audit, "Передает события доступа")
+Rel(selfService, audit, "Журналирует действия")
+Rel(bi, audit, "Журналирует использование отчетов")
+Rel(eventBus, audit, "Журналирует обмен")
+
+note right of dataLake
+В витрину отчетов не включаются
+медкарты, истории болезней
+и результаты исследований.
+end note
+
+note bottom of legacyDwh
+DWH остается на переходный период.
+Новую логику лучше делать в доменах.
+end note
+
+@enduml

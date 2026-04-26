@@ -1,0 +1,86 @@
+@startuml
+title Будущее 2.0 - автоматизация облачной инфраструктуры
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam ArrowColor #444444
+skinparam RectangleBorderColor #444444
+skinparam RectangleBackgroundColor #F7F7F7
+skinparam DatabaseBorderColor #444444
+skinparam DatabaseBackgroundColor #EEF7FF
+
+left to right direction
+
+actor "Инженер" as engineer
+
+rectangle "Terraform" as terraform #E8F3FF {
+  rectangle "main.tf" as main_tf
+  rectangle "variables.tf" as variables_tf
+  rectangle "outputs.tf" as outputs_tf
+  rectangle "terraform.tfvars" as tfvars
+}
+
+cloud "Yandex Cloud" as cloud {
+  rectangle "VPC network" as network #FFF5D6
+  rectangle "Публичная подсеть" as public_subnet #FFF5D6
+  rectangle "Приватная подсеть" as private_subnet #FFF5D6
+  rectangle "NAT gateway" as nat #FFF5D6
+  rectangle "Security group" as sg #FFF5D6
+
+  node "gateway VM\nAPI Gateway / bastion" as gateway_vm #EAF7EA
+  node "integration VM\nшина / обмен данными" as integration_vm #EAF7EA
+  node "analytics VM\nпортал / BI / data jobs" as analytics_vm #EAF7EA
+
+  database "Disks\nдля VM" as disks
+  database "Object Storage bucket\nаналитические данные" as bucket
+}
+
+rectangle "Настраивается вручную" as manual #FFECEC {
+  rectangle "Облачный аккаунт\nи права доступа" as account
+  rectangle "Секреты и токены" as secrets
+  rectangle "Установка приложений\nи настройка BI" as apps
+}
+
+engineer --> terraform : запускает\ninit / plan / apply
+tfvars --> main_tf : значения переменных
+variables_tf --> main_tf : описание переменных
+main_tf --> cloud : создает ресурсы
+cloud --> outputs_tf : возвращает IP,\nID сети и bucket
+
+network --> public_subnet
+network --> private_subnet
+private_subnet --> nat : выход в интернет\nбез публичных IP
+sg --> gateway_vm
+sg --> integration_vm
+sg --> analytics_vm
+
+public_subnet --> gateway_vm
+private_subnet --> integration_vm
+private_subnet --> analytics_vm
+gateway_vm --> integration_vm : доступ к внутренним\nсервисам
+integration_vm --> bucket : передает данные
+analytics_vm --> bucket : читает витрины\nи файлы
+disks --> gateway_vm
+disks --> integration_vm
+disks --> analytics_vm
+
+account ..> terraform : нужно до запуска
+secrets ..> apps : не храним в tfvars
+apps ..> gateway_vm
+apps ..> integration_vm
+apps ..> analytics_vm
+
+note bottom of terraform
+Terraform управляет базовой инфраструктурой:
+сетью, подсетями, NAT, VM, дисками и bucket.
+end note
+
+note bottom of manual
+Секреты и настройка приложений
+не должны храниться в репозитории.
+end note
+
+@enduml
